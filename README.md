@@ -35,4 +35,10 @@ npm run dev
 
 Outputs land in `public/data/` as `report.json` and GeoJSON layers. Reload the app after the script finishes.
 
+```bash
+python3 analysis/export_kmz.py
+```
+
+That writes `public/data/att-texas-corridor.kmz`, the same file the KMZ button downloads. Open it in Google Earth. Folders match the map: route, buffer, counties, cities, land, roads, and utilities.
+
 `public/maplibre-gl-worker.js` is the MapLibre GL worker the map loads directly, so the route and buffer draw in the browser.

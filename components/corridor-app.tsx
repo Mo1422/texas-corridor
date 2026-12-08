@@ -138,9 +138,14 @@ export function CorridorApp() {
                 {report.sourceFile} · {report.states.join(", ") || "State from the counties crossed"} · built {eastern(report.generatedAt)} ET
               </p>
             </div>
-            <a href="/data/report.json" download className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-              JSON
-            </a>
+            <div className="flex shrink-0 gap-2">
+              <a href="/data/att-texas-corridor.kmz" download className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                KMZ
+              </a>
+              <a href="/data/report.json" download className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                JSON
+              </a>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
             <Stat label="Route" value={`${miles(report.routeMiles)} mi`} />
