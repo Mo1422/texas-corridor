@@ -99,7 +99,7 @@ export function CorridorApp() {
   if (error) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-3 px-6">
-        <h1 className="text-2xl font-semibold tracking-tight">AT&T Texas path corridor</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Houston Texas 10-1 corridor</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
           The screen is a 2,000-foot buffer on each side of the drawn path, then counties, cities, BLM and Bureau of Reclamation land, state and county roads, transmission and pipeline crossings, and city water, sewer, storm, and gas mains where a city publishes them. The route file was not available to measure, so there is no corridor to draw yet.
         </p>

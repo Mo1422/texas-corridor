@@ -279,6 +279,16 @@ def load_route_file(path: Path):
     return title, route, markers, segments
 
 
+def route_title(title: str, source: Path) -> str:
+    text = (title or source.stem).strip()
+    for suffix in (".kmz", ".kml"):
+        if text.lower().endswith(suffix):
+            text = text[: -len(suffix)].strip()
+    if text.lower().replace("_", " ") == "houston texas 10-1":
+        return "Houston Texas 10-1"
+    return text or "Houston Texas 10-1"
+
+
 def find_kmz(arg: str | None) -> Path:
     if arg:
         path = Path(arg)
@@ -292,11 +302,13 @@ def find_kmz(arg: str | None) -> Path:
             continue
         found.extend(root.glob("*.kmz"))
         found.extend(root.glob("*.kml"))
-    preferred = [
-        p
-        for p in found
-        if "Texas_Path" in p.name or "ATT_Texas" in p.name or "att_texas" in p.name.lower()
-    ]
+    preferred = [p for p in found if "houston_texas_10-1" in p.name.lower()]
+    if not preferred:
+        preferred = [
+            p
+            for p in found
+            if "Texas_Path" in p.name or "ATT_Texas" in p.name or "att_texas" in p.name.lower()
+        ]
     if preferred:
         return sorted(preferred, key=lambda p: p.stat().st_size, reverse=True)[0]
     if found:
@@ -851,7 +863,7 @@ def main() -> None:
 
     west, south, east, north = project(buffer_p, TO_WGS).bounds
     report = {
-        "title": title or "AT&T Texas path",
+        "title": route_title(title, source),
         "sourceFile": source.name,
         "bufferFeet": BUFFER_FEET,
         "crs": "EPSG:3083 NAD83 / Texas Centric Albers Equal Area",

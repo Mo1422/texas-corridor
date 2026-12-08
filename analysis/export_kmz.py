@@ -159,8 +159,9 @@ def main() -> None:
         if folder:
             folders.append(folder)
             counts.append((title, count))
+    name = report.get("title") or "Houston Texas 10-1"
     intro = escape(
-        f"AT&T Texas path, {miles} miles, buffered 2,000 feet on each side. "
+        f"{name}, {miles} miles, buffered 2,000 feet on each side. "
         "Counties, cities, public land, state and county roads, and published utilities. "
         "This is a desktop screen of published GIS, not an 811 locate."
     )
@@ -168,7 +169,7 @@ def main() -> None:
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<kml xmlns="http://www.opengis.net/kml/2.2">'
         "<Document>"
-        "<name>AT&amp;T Texas path corridor</name>"
+        f"<name>{escape(name)}</name>"
         f"<description>{intro}</description>"
         "<open>1</open>"
         + "".join(folders)

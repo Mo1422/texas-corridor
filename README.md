@@ -1,6 +1,6 @@
-# AT&T Texas path corridor
+# Houston Texas 10-1 corridor
 
-A map of the drawn AT&T Texas path with a **2,000-foot buffer on each side**, and the public jurisdictions and existing utilities that buffer touches.
+A map of the Houston Texas 10-1 route with a **2,000-foot buffer on each side**, and the public jurisdictions and existing utilities that buffer touches.
 
 The screen includes:
 
@@ -41,7 +41,7 @@ Put the route KMZ in `data/` or pass its path. The analysis reads the line geome
 
 ```bash
 pip install -r requirements.txt
-python3 analysis/build_corridor.py data/your-route.kmz
+python3 analysis/build_corridor.py data/Houston_texas_10-1.kmz
 npm run dev
 ```
 

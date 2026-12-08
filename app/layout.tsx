@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AT&T Texas path corridor",
+  title: "Houston Texas 10-1 corridor",
   description:
-    "2,000-foot corridor screen of counties, cities, federal and state land, roads, and existing utilities along the AT&T Texas path.",
+    "2,000-foot corridor screen of counties, cities, federal and state land, roads, and existing utilities along the Houston Texas 10-1 route.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

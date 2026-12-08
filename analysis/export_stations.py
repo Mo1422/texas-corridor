@@ -137,7 +137,7 @@ def style_sheet(ws, headers: list[str], rows: list[list], table_name: str) -> No
     ws.page_setup.fitToWidth = 1
     ws.page_setup.fitToHeight = 0
     ws.page_setup.paperSize = ws.PAPERSIZE_TABLOID
-    ws.oddHeader.left.text = "AT&T Texas path"
+    ws.oddHeader.left.text = "Houston Texas 10-1"
     ws.oddFooter.right.text = "Page &P of &N"
     ws.print_title_rows = "1:1"
     ws.page_setup.horizontalCentered = True
@@ -145,13 +145,13 @@ def style_sheet(ws, headers: list[str], rows: list[list], table_name: str) -> No
 
 
 def notes_sheet(ws, route_m: float) -> None:
-    ws["A1"] = "AT&T Texas path — route length by jurisdiction"
+    ws["A1"] = "Houston Texas 10-1 — route length by jurisdiction"
     ws["A1"].font = Font(name="Calibri", bold=True, size=16)
     lines = [
         "Lengths are plan lengths in NAD83 / Texas Centric Albers (EPSG:3083). They are not field slope distances.",
         "Feet are US survey feet (1 ft = 1200/3937 m), the same foot used for the 2,000 ft buffer.",
         "A station is the distance along the concatenated drawn path from its start. 12+34.56 means 1,234.56 US survey feet.",
-        "The drawn file includes three alternate pieces, so the total is longer than any single San Antonio–Houston path.",
+        "The drawn file includes alternate, reroute, and check paths, so the total is longer than any single path.",
         "Begin station and end station are the first entry and the last exit. Length is the sum of the pieces inside the jurisdiction, which is shorter when the route leaves and comes back.",
         "Every continuous piece is listed on the Station detail sheet.",
         f"Full drawn length: {feet(route_m):,.2f} US survey feet ({miles(route_m):,.4f} miles).",
@@ -182,7 +182,7 @@ def land_name(attrs):
 
 
 def main() -> None:
-    source = b.find_kmz(str(b.ROOT / "data" / "6_2_26_ATT_Texas_Path_EK.kmz"))
+    source = b.find_kmz(str(b.ROOT / "data" / "Houston_texas_10-1.kmz"))
     _title, route, _markers, _segments = b.load_route_file(source)
     route_p = b.project(route, b.TO_TX)
     buffer_p = route_p.buffer(b.BUFFER_M, cap_style=1, join_style=1)
@@ -311,8 +311,8 @@ def main() -> None:
         style_sheet(ws, HEADERS, rows, table)
     detail_ws = book.create_sheet("Station detail")
     style_sheet(detail_ws, DETAIL_HEADERS, detail, "StationDetail")
-    book.properties.title = "AT&T Texas path jurisdiction stationing"
-    book.properties.creator = "AT&T Texas path corridor"
+    book.properties.title = "Houston Texas 10-1 jurisdiction stationing"
+    book.properties.creator = "Houston Texas 10-1 corridor"
     OUT.parent.mkdir(parents=True, exist_ok=True)
     book.save(OUT)
     b.log(f"Wrote {OUT}")

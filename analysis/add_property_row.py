@@ -378,7 +378,7 @@ def collect_row(shapes, buffer_p, buffer_prep, out_path: Path, start_tile: int =
 
 
 def main() -> None:
-    source = b.find_kmz(str(b.ROOT / "data" / "6_2_26_ATT_Texas_Path_EK.kmz"))
+    source = b.find_kmz(str(b.ROOT / "data" / "Houston_texas_10-1.kmz"))
     _title, route, _markers, _segments = b.load_route_file(source)
     route_p = b.project(route, b.TO_TX)
     buffer_p = route_p.buffer(b.BUFFER_M, cap_style=1, join_style=1)
