@@ -36,6 +36,8 @@ export type UtilityRow = {
   crossings: number;
   bufferMiles: number;
   bbox: BBox | null;
+  jurisdiction?: string;
+  level?: string;
 };
 
 export type Report = {
@@ -58,7 +60,9 @@ export type Report = {
     countyRoadCrossings: number;
     cityStreetCrossings: number;
     utilityCrossings: number;
+    localUtilityCrossings: number;
   };
+  segments?: { name: string; miles: number }[];
   counties: PlaceRow[];
   cities: PlaceRow[];
   land: PlaceRow[];
@@ -85,6 +89,12 @@ export type LayerId =
   | "util-products"
   | "util-crude"
   | "util-rail"
+  | "util-local-water"
+  | "util-local-sewer"
+  | "util-local-storm"
+  | "util-local-gas"
+  | "util-local-county-storm"
+  | "util-local-county-water"
   | "route"
   | "markers";
 
@@ -104,5 +114,11 @@ export const LAYER_OPTIONS: { id: LayerId; label: string; color: string; default
   { id: "util-products", label: "Petroleum products", color: "#7c3aed", defaultOn: true },
   { id: "util-crude", label: "Crude oil", color: "#78350f", defaultOn: true },
   { id: "util-rail", label: "Rail", color: "#0f172a", defaultOn: true },
+  { id: "util-local-water", label: "City water", color: "#0284c7", defaultOn: true },
+  { id: "util-local-sewer", label: "City sewer", color: "#4d7c0f", defaultOn: true },
+  { id: "util-local-storm", label: "City storm", color: "#0891b2", defaultOn: true },
+  { id: "util-local-gas", label: "City gas", color: "#a16207", defaultOn: true },
+  { id: "util-local-county-storm", label: "County storm", color: "#0f766e", defaultOn: true },
+  { id: "util-local-county-water", label: "County water", color: "#0369a1", defaultOn: true },
   { id: "markers", label: "KMZ points", color: "#be123c", defaultOn: true },
 ];

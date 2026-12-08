@@ -254,20 +254,29 @@ def load_route_file(path: Path):
     if not lines:
         raise SystemExit(f"{path.name} has no line geometry to buffer.")
     geoms = []
+    segments = []
     for name, pts in lines:
         # Drop duplicate consecutive vertices.
         cleaned = [pts[0]]
         for pt in pts[1:]:
             if pt != cleaned[-1]:
                 cleaned.append(pt)
-        if len(cleaned) >= 2:
-            geoms.append(LineString(cleaned))
+        if len(cleaned) < 2:
+            continue
+        line = LineString(cleaned)
+        geoms.append(line)
+        segments.append(
+            {
+                "name": name or "Unnamed segment",
+                "miles": round(project(line, TO_TX).length / MILE_M, 2),
+            }
+        )
     merged = linemerge(geoms)
     if merged.geom_type == "LineString":
         route = merged
     else:
         route = MultiLineString(line_parts(merged) or geoms)
-    return title, route, markers
+    return title, route, markers, segments
 
 
 def find_kmz(arg: str | None) -> Path:
@@ -423,7 +432,9 @@ def query_envelopes(url: str, envelopes: list[dict], out_fields: str, where: str
                 seen.add(key)
                 features.append(feature)
                 fresh += 1
-            if not payload.get("exceededTransferLimit") and len(batch) < 2000:
+            # Some city servers cap a page at 1,000 and omit exceededTransferLimit.
+            # A short page is the end. A full page, or an explicit overflow flag, continues.
+            if len(batch) < 1000 and not payload.get("exceededTransferLimit"):
                 break
             offset += len(batch)
         log(f"    chunk {index}/{len(envelopes)} cumulative {len(features)}")
@@ -597,6 +608,30 @@ def crossing_count(route_p, line_p) -> tuple[int, float]:
     return crossings, parallel
 
 
+def safe_union(geoms):
+    cleaned = []
+    for geom in geoms:
+        if geom is None or geom.is_empty:
+            continue
+        piece = geom if geom.is_valid else make_valid(geom)
+        if piece is not None and not piece.is_empty:
+            cleaned.append(piece)
+    if not cleaned:
+        return None
+    try:
+        merged = union_all(cleaned)
+    except Exception:
+        merged = cleaned[0]
+        for piece in cleaned[1:]:
+            try:
+                merged = merged.union(piece)
+            except Exception:
+                continue
+    if merged is not None and not merged.is_valid:
+        merged = make_valid(merged)
+    return merged
+
+
 def screen_polygons(name, url, fields, envelopes, buffer_p, measurer, name_of, extra_of=None, where="1=1"):
     log(f"  querying {name}")
     raw = query_envelopes(url, envelopes, fields, where=where, offset_tol=0.0002)
@@ -624,13 +659,20 @@ def screen_polygons(name, url, fields, envelopes, buffer_p, measurer, name_of, e
     map_features = []
     kept_geoms = []
     for key, bucket in groups.items():
-        merged = union_all(bucket["geoms"])
-        if not merged.is_valid:
-            merged = make_valid(merged)
-        clip = merged.intersection(buffer_p)
-        if clip.is_empty:
+        merged = safe_union(bucket["geoms"])
+        if merged is None or merged.is_empty:
             continue
-        meters, runs = measurer.overlap(merged)
+        try:
+            clip = merged.intersection(buffer_p)
+        except Exception:
+            clip = make_valid(merged).intersection(buffer_p)
+        if clip is None or clip.is_empty:
+            continue
+        try:
+            meters, runs = measurer.overlap(merged)
+        except Exception as exc:
+            log(f"    skip {bucket['name']}: {exc}")
+            continue
         acres = clip.area / ACRE_M2
         if meters < 8 and acres < 1:
             continue
@@ -675,7 +717,7 @@ def main() -> None:
     source = find_kmz(args[0] if args else None)
     out_dir = Path(args[1]) if len(args) > 1 else ROOT / "public" / "data"
     log(f"Route file: {source}")
-    title, route, markers = load_route_file(source)
+    title, route, markers, segments = load_route_file(source)
     route_p = project(route, TO_TX)
     if route_p.length < 1:
         raise SystemExit("Route length is zero.")
@@ -689,7 +731,8 @@ def main() -> None:
     notes = [
         f"Buffer is {BUFFER_FEET:,} feet ({BUFFER_M:.1f} m) on each side of the drawn line, measured in NAD83 / Texas Centric Albers Equal Area (EPSG:3083).",
         "Distances are plan lengths, not field-measured slope distances.",
-        "Call 811 before any excavation. Distribution power, local water, sewer, and other telecom are not in these statewide layers.",
+        "Call 811 before any excavation. City water, sewer, storm, and gas mains are included only where that city publishes them. Service laterals, private lines, and distribution electric (CenterPoint, AEP, CPS Energy) are not in this screen.",
+        "City streets are left out of the road query so the long corridor stays on state routes and county roads.",
         "Pipeline and transmission lines are published centerlines. Treat a hit as a conflict to verify, not as a located utility.",
         "Surface-management miles cover mapped public land only. Mileage with no surface manager is private or unmapped, not a clearance.",
         "Station ranges are miles along the drawn path from its start. A range can skip gaps where the route leaves and re-enters.",
@@ -824,8 +867,18 @@ def main() -> None:
             "stateRoadCrossings": crossings("state"),
             "countyRoadCrossings": crossings("county"),
             "cityStreetCrossings": crossings("city"),
-            "utilityCrossings": int(sum(row["crossings"] for row in utility_rows)) if isinstance(utility_rows, list) else 0,
+            "utilityCrossings": int(
+                sum(row["crossings"] for row in utility_rows if not str(row.get("kind", "")).startswith("local-"))
+            )
+            if isinstance(utility_rows, list)
+            else 0,
+            "localUtilityCrossings": int(
+                sum(row["crossings"] for row in utility_rows if str(row.get("kind", "")).startswith("local-"))
+            )
+            if isinstance(utility_rows, list)
+            else 0,
         },
+        "segments": segments,
         "counties": counties,
         "cities": cities,
         "land": land,
@@ -836,10 +889,22 @@ def main() -> None:
             {"name": "Route", "detail": f"{source.name}, buffered {BUFFER_FEET:,} ft each side."},
             {"name": "Counties and cities", "detail": "US Census Bureau TIGERweb, January 1, 2026 counties and incorporated places."},
             {"name": "Federal, state, and local land", "detail": "BLM National Surface Management Agency, excluding private and undefined. Bureau of Reclamation is coded USBR."},
-            {"name": "Roads", "detail": "TxDOT roadway inventory. State system includes IH, US, SH, FM, RM, loops, spurs, park, recreational, business, and toll. County roads use the CR prefix. City streets use CS."},
+            {"name": "Roads", "detail": "TxDOT roadway inventory, limited to the state system (IH, US, SH, FM, RM, loops, spurs, park, recreational, business, toll) and county roads (CR). City streets are not queried."},
             {"name": "Electric transmission", "detail": "HIFLD electric power transmission lines."},
             {"name": "Pipelines", "detail": "EIA natural gas, hydrocarbon gas liquids, petroleum product, and crude oil pipelines."},
             {"name": "Rail", "detail": "USDOT North American Rail Network lines."},
+            {
+                "name": "City and county utilities",
+                "detail": (
+                    "Published mains only. Houston Public Works water, wastewater gravity mains, and storm gravity mains. "
+                    "SAWS water mains in San Antonio. Corpus Christi water, wastewater, storm, and gas. "
+                    "Victoria water, sanitary sewer, and storm. Rosenberg water, sewer gravity mains, and storm lines. "
+                    "El Campo water mains. Bee County water mains. Rockport water lines. "
+                    "Harris County publishes storm gravity mains and drainage channels, but that layer covers a small area in northern Harris County and does not meet this corridor. "
+                    "CPS Energy electric and gas distribution require a login and are not included. "
+                    "No public pipe inventory was found for the other incorporated places this corridor crosses, including Floresville, Kenedy, Portland, Aransas Pass, Refugio, Wharton, Edna, and Sugar Land. Rockport's published water file only covers a short piece of the corridor."
+                ),
+            },
         ],
         "notes": notes,
         "layerErrors": layer_errors,
@@ -896,6 +961,10 @@ def screen_roads(boxes, buffer_p, route_p, counties):
         TXDOT,
         boxes,
         "RTE_NM,RTE_PRFX,MAP_LBL,RDBD_TYPE,COUNTY,GID",
+        where=(
+            "RTE_PRFX IN ('IH','US','UA','UP','SH','SL','SS','BI','BU','BS','BF',"
+            "'FM','RM','RR','FS','RS','PR','RE','TL','CR','FD','PA')"
+        ),
         offset_tol=0.00005,
     )
     grouped: dict[tuple, dict] = {}
@@ -1046,28 +1115,277 @@ UTILITY_SPECS = [
 ]
 
 
-def screen_utilities(boxes, buffer_p, route_p):
+def _fixed(value: str):
+    return lambda _attrs: value
+
+
+# City pipe inventories. Each bbox is west, south, east, north in WGS84 and limits
+# which route tiles are sent to that city. Counts are mains inside the corridor,
+# not the whole city network.
+LOCAL_SPECS = [
+    {
+        "kind": "local-water",
+        "label": "City water",
+        "level": "city",
+        "jurisdiction": "Houston",
+        "url": "https://services.arcgis.com/NummVBqZSIJKUeVR/arcgis/rest/services/Houston_Water_Main/FeatureServer/0/query",
+        "fields": "OBJECTID",
+        "name": _fixed("Houston Public Works"),
+        "detail": _fixed("Water mains"),
+        "bbox": [-95.85, 29.45, -95.05, 30.05],
+    },
+    {
+        "kind": "local-sewer",
+        "label": "City sewer",
+        "level": "city",
+        "jurisdiction": "Houston",
+        "url": "https://geohwp.houstontx.gov/arcgis/rest/services/01_BaseData_Infrastructure/Sewer_Network/FeatureServer/11/query",
+        "fields": "OBJECTID",
+        "name": _fixed("Houston Public Works"),
+        "detail": _fixed("Wastewater gravity mains"),
+        "bbox": [-95.85, 29.45, -95.05, 30.05],
+    },
+    {
+        "kind": "local-storm",
+        "label": "City storm",
+        "level": "city",
+        "jurisdiction": "Houston",
+        "url": "https://geogimstest.houstontx.gov/arcgis/rest/services/HW/Stormdrain/MapServer/12/query",
+        "fields": "OBJECTID",
+        "name": _fixed("Houston Public Works"),
+        "detail": _fixed("Storm gravity mains"),
+        "bbox": [-95.85, 29.45, -95.05, 30.05],
+    },
+    {
+        "kind": "local-water",
+        "label": "City water",
+        "level": "city",
+        "jurisdiction": "San Antonio",
+        "url": "https://maps.pape-dawson.com/server2/rest/services/PD_GIS_Webmap/PD_GIS_WebMap__SanAntonio_External/MapServer/87/query",
+        "fields": "OBJECTID",
+        "name": _fixed("San Antonio Water System"),
+        "detail": _fixed("Water mains"),
+        "bbox": [-98.75, 29.15, -98.20, 29.70],
+    },
+    {
+        "kind": "local-water",
+        "label": "City water",
+        "level": "city",
+        "jurisdiction": "Corpus Christi",
+        "url": "https://services.arcgis.com/0J4ZNc4NaTguvRy0/ArcGIS/rest/services/OpenData/FeatureServer/27/query",
+        "fields": "OBJECTID",
+        "name": _fixed("City of Corpus Christi"),
+        "detail": _fixed("Water mains"),
+        "bbox": [-97.75, 27.50, -97.10, 27.95],
+    },
+    {
+        "kind": "local-sewer",
+        "label": "City sewer",
+        "level": "city",
+        "jurisdiction": "Corpus Christi",
+        "url": "https://services.arcgis.com/0J4ZNc4NaTguvRy0/ArcGIS/rest/services/OpenData/FeatureServer/32/query",
+        "fields": "OBJECTID",
+        "name": _fixed("City of Corpus Christi"),
+        "detail": _fixed("Wastewater mains"),
+        "bbox": [-97.75, 27.50, -97.10, 27.95],
+    },
+    {
+        "kind": "local-storm",
+        "label": "City storm",
+        "level": "city",
+        "jurisdiction": "Corpus Christi",
+        "url": "https://services.arcgis.com/0J4ZNc4NaTguvRy0/ArcGIS/rest/services/OpenData/FeatureServer/22/query",
+        "fields": "OBJECTID",
+        "name": _fixed("City of Corpus Christi"),
+        "detail": _fixed("Storm pipes"),
+        "bbox": [-97.75, 27.50, -97.10, 27.95],
+    },
+    {
+        "kind": "local-gas",
+        "label": "City gas",
+        "level": "city",
+        "jurisdiction": "Corpus Christi",
+        "url": "https://services.arcgis.com/0J4ZNc4NaTguvRy0/ArcGIS/rest/services/OpenData/FeatureServer/26/query",
+        "fields": "OBJECTID",
+        "name": _fixed("City of Corpus Christi"),
+        "detail": _fixed("Gas mains"),
+        "bbox": [-97.75, 27.50, -97.10, 27.95],
+    },
+    {
+        "kind": "local-water",
+        "label": "City water",
+        "level": "city",
+        "jurisdiction": "Victoria",
+        "url": "https://services6.arcgis.com/z8Duli34FfmN3nn5/arcgis/rest/services/City_of_Victoria_Water_Distribution_Mains/FeatureServer/0/query",
+        "fields": "OBJECTID",
+        "name": _fixed("City of Victoria"),
+        "detail": _fixed("Water mains"),
+        "bbox": [-97.20, 28.65, -96.80, 29.00],
+    },
+    {
+        "kind": "local-sewer",
+        "label": "City sewer",
+        "level": "city",
+        "jurisdiction": "Victoria",
+        "url": "https://services6.arcgis.com/z8Duli34FfmN3nn5/arcgis/rest/services/City_of_Victoria_Sanitary_Sewer_Mains/FeatureServer/0/query",
+        "fields": "OBJECTID",
+        "name": _fixed("City of Victoria"),
+        "detail": _fixed("Sanitary sewer mains"),
+        "bbox": [-97.20, 28.65, -96.80, 29.00],
+    },
+    {
+        "kind": "local-storm",
+        "label": "City storm",
+        "level": "city",
+        "jurisdiction": "Victoria",
+        "url": "https://services6.arcgis.com/z8Duli34FfmN3nn5/arcgis/rest/services/City_of_Victoria_Storm_Sewer_Main/FeatureServer/0/query",
+        "fields": "OBJECTID",
+        "name": _fixed("City of Victoria"),
+        "detail": _fixed("Storm mains"),
+        "bbox": [-97.20, 28.65, -96.80, 29.00],
+    },
+    {
+        "kind": "local-water",
+        "label": "City water",
+        "level": "city",
+        "jurisdiction": "Rosenberg",
+        "url": "https://maps.rosenbergtx.gov/server/rest/services/TylerTech/TT_Munis/MapServer/80/query",
+        "fields": "OBJECTID",
+        "name": _fixed("City of Rosenberg"),
+        "detail": _fixed("Water mains"),
+        "bbox": [-96.00, 29.45, -95.65, 29.70],
+    },
+    {
+        "kind": "local-sewer",
+        "label": "City sewer",
+        "level": "city",
+        "jurisdiction": "Rosenberg",
+        "url": "https://maps.rosenbergtx.gov/server/rest/services/TylerTech/TT_Munis/MapServer/72/query",
+        "fields": "OBJECTID",
+        "name": _fixed("City of Rosenberg"),
+        "detail": _fixed("Sewer gravity mains"),
+        "bbox": [-96.00, 29.45, -95.65, 29.70],
+    },
+    {
+        "kind": "local-storm",
+        "label": "City storm",
+        "level": "city",
+        "jurisdiction": "Rosenberg",
+        "url": "https://maps.rosenbergtx.gov/server/rest/services/TylerTech/TT_Munis/MapServer/7/query",
+        "fields": "OBJECTID",
+        "name": _fixed("City of Rosenberg"),
+        "detail": _fixed("Storm lines"),
+        "bbox": [-96.00, 29.45, -95.65, 29.70],
+    },
+    {
+        "kind": "local-water",
+        "label": "City water",
+        "level": "city",
+        "jurisdiction": "El Campo",
+        "url": "https://services2.arcgis.com/HNMIfnmUIg26wHJa/arcgis/rest/services/City_of_El_Campo_Water_Network_WFL1/FeatureServer/18/query",
+        "fields": "objectid",
+        "name": _fixed("City of El Campo"),
+        "detail": _fixed("Water mains"),
+        "bbox": [-96.50, 29.05, -96.05, 29.40],
+    },
+    {
+        "kind": "local-county-water",
+        "label": "County water",
+        "level": "county",
+        "jurisdiction": "Bee County",
+        "url": "https://services1.arcgis.com/BSnEnFfEn54YLVeq/arcgis/rest/services/Main_Water_Lines_in_Bee_County/FeatureServer/33/query",
+        "fields": "FID",
+        "name": _fixed("Bee County"),
+        "detail": _fixed("Water mains"),
+        "bbox": [-98.00, 28.25, -97.55, 28.55],
+    },
+    {
+        "kind": "local-water",
+        "label": "City water",
+        "level": "city",
+        "jurisdiction": "Rockport",
+        "url": "https://services.arcgis.com/QiFO0pStAs0GCOKW/arcgis/rest/services/Rockport_Water_lines_20260530/FeatureServer/0/query",
+        "fields": "OBJECTID",
+        "name": _fixed("City of Rockport"),
+        "detail": _fixed("Water lines"),
+        "bbox": [-97.20, 27.95, -96.95, 28.20],
+    },
+    {
+        "kind": "local-county-storm",
+        "label": "County storm",
+        "level": "county",
+        "jurisdiction": "Harris County",
+        "url": "https://services2.arcgis.com/Q162lMMZLeb8KwDU/arcgis/rest/services/Storm_Utilities_(Public_View)/FeatureServer/7/query",
+        "fields": "OBJECTID",
+        "name": _fixed("Harris County Flood Control"),
+        "detail": _fixed("Storm gravity mains"),
+        "bbox": [-96.05, 29.40, -95.00, 30.10],
+    },
+    {
+        "kind": "local-county-storm",
+        "label": "County storm",
+        "level": "county",
+        "jurisdiction": "Harris County",
+        "url": "https://services2.arcgis.com/Q162lMMZLeb8KwDU/arcgis/rest/services/Storm_Utilities_(Public_View)/FeatureServer/8/query",
+        "fields": "OBJECTID",
+        "name": _fixed("Harris County Flood Control"),
+        "detail": _fixed("Drainage channels"),
+        "bbox": [-96.05, 29.40, -95.00, 30.10],
+    },
+]
+
+
+def boxes_touching(boxes, limit):
+    if not limit:
+        return boxes
+    west, south, east, north = limit
+    return [
+        box
+        for box in boxes
+        if not (box["xmax"] < west or box["xmin"] > east or box["ymax"] < south or box["ymin"] > north)
+    ]
+
+
+def screen_utilities(boxes, buffer_p, route_p, specs=None):
     rows = []
     errors = []
-    layers = {spec["kind"]: [] for spec in UTILITY_SPECS}
-    for spec in UTILITY_SPECS:
-        log(f"    {spec['label']}")
-        try:
-            raw = query_envelopes(spec["url"], boxes, spec["fields"], offset_tol=0.00008)
-        except Exception as exc:
-            log(f"    FAILED {spec['label']}: {exc}")
-            errors.append({"layer": spec["label"], "message": str(exc)})
+    specs = list(specs) if specs is not None else UTILITY_SPECS + LOCAL_SPECS
+    layers = {spec["kind"]: [] for spec in specs}
+    buffer_prep = prep(buffer_p)
+    for spec in specs:
+        use = boxes_touching(boxes, spec.get("bbox"))
+        log(f"    {spec['label']}" + (f" ({spec.get('jurisdiction')}, {len(use)} tiles)" if spec.get("jurisdiction") else ""))
+        if spec.get("bbox") and not use:
+            continue
+        raw = None
+        last_error: Exception | None = None
+        for offset_tol in (spec.get("offset", 0.00008), None):
+            try:
+                raw = query_envelopes(spec["url"], use, spec["fields"], offset_tol=offset_tol)
+                break
+            except Exception as exc:
+                last_error = exc
+                if offset_tol is None:
+                    break
+                log(f"    retry {spec['label']} without generalization")
+        if raw is None:
+            log(f"    FAILED {spec['label']}: {last_error}")
+            errors.append({"layer": f"{spec['label']} — {spec.get('jurisdiction') or spec['kind']}", "message": str(last_error)})
             continue
         grouped: dict[tuple, dict] = {}
-        for feature in raw:
+        kept = 0
+        for index, feature in enumerate(raw, start=1):
+            if index % 20000 == 0:
+                log(f"      screened {index}/{len(raw)}")
             geom = feature_geom(feature)
             if geom is None:
                 continue
             geom_p = project(geom, TO_TX)
             if geom_p.geom_type not in {"LineString", "MultiLineString"}:
                 continue
-            if not geom_p.intersects(buffer_p):
+            if not buffer_prep.intersects(geom_p):
                 continue
+            kept += 1
             clip = geom_p.intersection(buffer_p)
             parts = line_parts(clip)
             if not parts:
@@ -1080,10 +1398,19 @@ def screen_utilities(boxes, buffer_p, route_p):
             attrs = feature.get("attributes") or {}
             name = spec["name"](attrs)
             detail = spec["detail"](attrs)
-            key = (name, detail)
+            jurisdiction = spec.get("jurisdiction") or ""
+            key = (name, detail, jurisdiction)
             bucket = grouped.setdefault(
                 key,
-                {"name": name, "detail": detail, "crossings": 0, "meters": 0.0, "geoms": []},
+                {
+                    "name": name,
+                    "detail": detail,
+                    "jurisdiction": jurisdiction,
+                    "level": spec.get("level") or "national",
+                    "crossings": 0,
+                    "meters": 0.0,
+                    "geoms": [],
+                },
             )
             bucket["crossings"] += crossings
             bucket["meters"] += clip_line.length
@@ -1093,19 +1420,28 @@ def screen_utilities(boxes, buffer_p, route_p):
                 layers[spec["kind"]].append(
                     {
                         "type": "Feature",
-                        "properties": {"name": name, "detail": detail, "kind": spec["kind"], "kindLabel": spec["label"]},
+                        "properties": {
+                            "name": name,
+                            "detail": detail,
+                            "kind": spec["kind"],
+                            "kindLabel": spec["label"],
+                            "jurisdiction": jurisdiction,
+                        },
                         "geometry": display,
                     }
                 )
+        log(f"      {kept} inside the buffer")
         for bucket in grouped.values():
             merged = union_all(bucket["geoms"])
             rows.append(
                 {
-                    "id": f"{spec['kind']}|{bucket['name']}|{bucket['detail']}",
+                    "id": f"{spec['kind']}|{bucket['jurisdiction']}|{bucket['name']}|{bucket['detail']}",
                     "kind": spec["kind"],
                     "kindLabel": spec["label"],
                     "name": bucket["name"],
                     "detail": bucket["detail"],
+                    "jurisdiction": bucket["jurisdiction"],
+                    "level": bucket["level"],
                     "crossings": bucket["crossings"],
                     "bufferMiles": round(bucket["meters"] / MILE_M, 2),
                     "bbox": bbox_of(merged),

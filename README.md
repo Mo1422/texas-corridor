@@ -8,8 +8,11 @@ The screen includes:
 - Federal and other surface managers from the BLM National Surface Management Agency layer, including BLM, Bureau of Reclamation (BOR), Forest Service, Park Service, Fish and Wildlife, Indian Affairs, Army Corps, Defense, plus state and local public land
 - TxDOT roads, split into state routes (IH, US, SH, FM, RM, loops, spurs, park, recreational, business, and toll), county roads, and city streets
 - Existing utilities: electric transmission, natural gas, hydrocarbon gas liquids, petroleum products, crude oil, and rail
+- City water, sewer, storm, and gas mains where that city publishes a line layer: Houston, San Antonio (SAWS water), Corpus Christi, Victoria, Rosenberg, El Campo, and Rockport
+- Bee County water mains
+- Harris County storm mains, where that published layer actually covers the corridor
 
-This is a desktop screen of published GIS. It is not a survey and it is not an 811 locate. Distribution power, water, sewer, and other telecom are not in these statewide layers.
+This is a desktop screen of published GIS. It is not a survey and it is not an 811 locate. Service laterals, private lines, and distribution electric (CenterPoint, AEP, CPS Energy) are not in these layers. Cities and counties that do not publish a pipe inventory are absent, not clear.
 
 ## Run the app
 
@@ -22,7 +25,7 @@ Open the local URL printed by Next.js.
 
 ## Rebuild the screen
 
-Put the route KMZ in `data/` or pass its path. The analysis reads the line geometry, buffers it 2,000 US survey feet in NAD83 / Texas Centric Albers (EPSG:3083), and queries Census, BLM, TxDOT, HIFLD, EIA, and USDOT services.
+Put the route KMZ in `data/` or pass its path. The analysis reads the line geometry, buffers it 2,000 US survey feet in NAD83 / Texas Centric Albers (EPSG:3083), and queries Census, BLM, TxDOT, HIFLD, EIA, USDOT, and the city utility services listed above. The road query is the state system and county roads.
 
 ```bash
 pip install -r requirements.txt

@@ -101,7 +101,7 @@ export function CorridorApp() {
       <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-3 px-6">
         <h1 className="text-2xl font-semibold tracking-tight">AT&T Texas path corridor</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          The screen is a 2,000-foot buffer on each side of the drawn path, then counties, cities, BLM and Bureau of Reclamation land, state and county roads, and transmission, pipeline, and rail crossings. The route file was not available to measure, so there is no corridor to draw yet.
+          The screen is a 2,000-foot buffer on each side of the drawn path, then counties, cities, BLM and Bureau of Reclamation land, state and county roads, transmission and pipeline crossings, and city water, sewer, storm, and gas mains where a city publishes them. The route file was not available to measure, so there is no corridor to draw yet.
         </p>
         <p className="text-sm">{error}</p>
       </main>
@@ -149,6 +149,7 @@ export function CorridorApp() {
             <Stat label="State road crossings" value={String(summary.stateRoadCrossings)} />
             <Stat label="County road crossings" value={String(summary.countyRoadCrossings)} />
             <Stat label="Utility crossings" value={String(summary.utilityCrossings)} />
+            <Stat label="City utility crossings" value={String(summary.localUtilityCrossings ?? 0)} />
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
             {miles(summary.unincorporatedMiles)} miles are outside incorporated cities.
@@ -347,7 +348,7 @@ function RoadTable({ rows, onFocus }: { rows: RoadRow[]; onFocus: (bbox: BBox) =
 
 function UtilityTable({ rows, onFocus }: { rows: UtilityRow[]; onFocus: (bbox: BBox) => void }) {
   if (!rows.length) {
-    return <p className="py-6 text-sm text-muted-foreground">No transmission, pipeline, or rail line in this filter intersects the buffer.</p>;
+    return <p className="py-6 text-sm text-muted-foreground">No transmission, pipeline, rail, or published city main in this filter intersects the buffer.</p>;
   }
   return (
     <Table>
@@ -365,6 +366,7 @@ function UtilityTable({ rows, onFocus }: { rows: UtilityRow[]; onFocus: (bbox: B
               <div className="font-medium">{row.name}</div>
               <div className="text-xs text-muted-foreground">
                 {row.kindLabel}
+                {row.jurisdiction ? ` · ${row.jurisdiction}` : ""}
                 {row.detail ? ` · ${row.detail}` : ""}
               </div>
             </TableCell>
