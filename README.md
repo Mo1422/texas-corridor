@@ -14,6 +14,18 @@ The screen includes:
 
 This is a desktop screen of published GIS. It is not a survey and it is not an 811 locate. Service laterals, private lines, and distribution electric (CenterPoint, AEP, CPS Energy) are not in these layers. Cities and counties that do not publish a pipe inventory are absent, not clear.
 
+## Password
+
+No plugins. The password is a setting on the server, `SITE_PASSWORD`. When that variable is set, the map, the KMZ, and every data file ask for the password before they open. When it is unset, the site stays open, which is how it runs in local development.
+
+```bash
+SITE_PASSWORD='choose-a-password' npm run start
+```
+
+Give people the site address and that password. Changing the password signs everyone out.
+
+Putting this on your own web address still needs a host and a domain in your name. This project cannot register those.
+
 ## Run the app
 
 ```bash
