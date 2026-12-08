@@ -8,9 +8,10 @@ let workerConfigured = false;
 
 function configureWorker() {
   if (workerConfigured) return;
-  setWorkerUrl("/maplibre-gl-worker.js");
+  setWorkerUrl(withBase("/maplibre-gl-worker.js"));
   workerConfigured = true;
 }
+import { withBase } from "@/lib/base-path";
 import type { BBox, LayerId } from "@/lib/types";
 
 type Props = {
@@ -182,16 +183,16 @@ export function CorridorMap({ bounds, focus, visible }: Props) {
 
     map.on("load", async () => {
       const files: { id: string; url: string }[] = [
-        { id: "buffer", url: "/data/buffer.geojson" },
-        { id: "counties", url: "/data/counties.geojson" },
-        { id: "cities", url: "/data/cities.geojson" },
-        { id: "land", url: "/data/land.geojson" },
+        { id: "buffer", url: withBase("/data/buffer.geojson") },
+        { id: "counties", url: withBase("/data/counties.geojson") },
+        { id: "cities", url: withBase("/data/cities.geojson") },
+        { id: "land", url: withBase("/data/land.geojson") },
         ...LINE_LAYERS.map((layer) => ({
           id: layer.id,
-          url: `/data/${layer.id}.geojson`,
+          url: withBase(`/data/${layer.id}.geojson`),
         })),
-        { id: "route", url: "/data/route.geojson" },
-        { id: "markers", url: "/data/markers.geojson" },
+        { id: "route", url: withBase("/data/route.geojson") },
+        { id: "markers", url: withBase("/data/markers.geojson") },
       ];
       const data = await Promise.all(files.map(async (file) => ({ ...file, geo: await loadGeo(file.url) })));
       if (cancelled) return;

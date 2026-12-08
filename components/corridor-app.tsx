@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { withBase } from "@/lib/base-path";
 import { LAYER_OPTIONS, type BBox, type LayerId, type PlaceRow, type Report, type RoadRow, type UtilityRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -62,7 +63,7 @@ export function CorridorApp() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/data/report.json")
+    fetch(withBase("/data/report.json"))
       .then(async (response) => {
         if (!response.ok) throw new Error("Corridor data is not built yet.");
         return response.json() as Promise<Report>;
@@ -139,13 +140,13 @@ export function CorridorApp() {
               </p>
             </div>
             <div className="flex shrink-0 gap-2">
-              <a href="/data/att-texas-corridor-stations.xlsx" download className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+              <a href={withBase("/data/att-texas-corridor-stations.xlsx")} download className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
                 Excel
               </a>
-              <a href="/data/att-texas-corridor.kmz" download className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+              <a href={withBase("/data/att-texas-corridor.kmz")} download className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
                 KMZ
               </a>
-              <a href="/data/report.json" download className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+              <a href={withBase("/data/report.json")} download className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
                 JSON
               </a>
             </div>

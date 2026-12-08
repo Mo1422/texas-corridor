@@ -35,6 +35,8 @@ npm run dev
 
 Open the local URL printed by Next.js.
 
+A public copy without the password gate is published at https://mo1422.github.io/texas-corridor/ from the GitHub Actions workflow.
+
 ## Rebuild the screen
 
 Put the route KMZ in `data/` or pass its path. That source file is not part of the published app. The analysis reads the line geometry, buffers it 2,000 US survey feet in NAD83 / Texas Centric Albers (EPSG:3083), and queries Census, BLM, TxDOT, HIFLD, EIA, USDOT, and the city utility services listed above. The road query is the state system and county roads.
