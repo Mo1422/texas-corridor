@@ -52,6 +52,8 @@ const BASEMAPS = [
 type BasemapId = (typeof BASEMAPS)[number]["id"];
 
 const LINE_LAYERS: { id: LayerId; color: string; width: number }[] = [
+  { id: "property-lines", color: "#7c3aed", width: 1.15 },
+  { id: "row-lines", color: "#ca8a04", width: 2.2 },
   { id: "roads-other", color: "#78716c", width: 1.4 },
   { id: "roads-city", color: "#64748b", width: 1.4 },
   { id: "roads-county", color: "#9a3412", width: 2 },

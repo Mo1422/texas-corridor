@@ -95,12 +95,16 @@ export type LayerId =
   | "util-local-gas"
   | "util-local-county-storm"
   | "util-local-county-water"
+  | "property-lines"
+  | "row-lines"
   | "route"
   | "markers";
 
 export const LAYER_OPTIONS: { id: LayerId; label: string; color: string; defaultOn: boolean }[] = [
   { id: "buffer", label: "2,000 ft buffer", color: "#d97706", defaultOn: true },
   { id: "route", label: "Route", color: "#111827", defaultOn: true },
+  { id: "property-lines", label: "Parcels", color: "#7c3aed", defaultOn: true },
+  { id: "row-lines", label: "Right of way", color: "#ca8a04", defaultOn: true },
   { id: "counties", label: "Counties", color: "#1d4e89", defaultOn: true },
   { id: "cities", label: "Cities", color: "#0f766e", defaultOn: true },
   { id: "land", label: "BLM, BOR, and other land", color: "#b45309", defaultOn: true },
