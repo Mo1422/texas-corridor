@@ -44,3 +44,7 @@ next-env.d.ts
 __pycache__/
 *.pyc
 .venv/
+
+# Source route files stay on disk for a rebuild and are not part of the published app.
+/data/*.kmz
+/data/*.kml
