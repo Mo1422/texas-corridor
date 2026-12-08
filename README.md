@@ -49,9 +49,10 @@ Outputs land in `public/data/` as `report.json` and GeoJSON layers. Reload the a
 
 ```bash
 python3 analysis/export_kmz.py
+python3 analysis/add_property_row.py
 ```
 
-That writes `public/data/att-texas-corridor.kmz`, the same file the KMZ button downloads. Open it in Google Earth. Folders match the map: route, buffer, counties, cities, land, roads, and utilities.
+That writes `public/data/att-texas-corridor.kmz`. Open it in Google Earth. Folders are the route, the 2,000-foot buffer, counties, cities, land, roads, utilities, property lines, and TxDOT right-of-way lines. Property lines are appraisal-parcel edges inside the buffer. Right-of-way lines are TxDOT on-system linework inside the same buffer. County and city street right of way that exists only as an easement is not in the file.
 
 ```bash
 python3 analysis/export_stations.py
