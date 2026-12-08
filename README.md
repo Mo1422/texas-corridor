@@ -53,4 +53,10 @@ python3 analysis/export_kmz.py
 
 That writes `public/data/att-texas-corridor.kmz`, the same file the KMZ button downloads. Open it in Google Earth. Folders match the map: route, buffer, counties, cities, land, roads, and utilities.
 
+```bash
+python3 analysis/export_stations.py
+```
+
+That writes `public/data/att-texas-corridor-stations.xlsx`. Each county, city, and public-land jurisdiction has its route length in US survey feet and miles, plus the station where the route enters and leaves. Every separate piece is on the Station detail sheet.
+
 `public/maplibre-gl-worker.js` is the MapLibre GL worker the map loads directly, so the route and buffer draw in the browser.

@@ -139,6 +139,9 @@ export function CorridorApp() {
               </p>
             </div>
             <div className="flex shrink-0 gap-2">
+              <a href="/data/att-texas-corridor-stations.xlsx" download className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                Excel
+              </a>
               <a href="/data/att-texas-corridor.kmz" download className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
                 KMZ
               </a>

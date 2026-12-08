@@ -684,6 +684,8 @@ def screen_polygons(name, url, fields, envelopes, buffer_p, measurer, name_of, e
             "name": bucket["name"],
             "detail": bucket["detail"],
             "routeMiles": measurer.miles(meters),
+            "routeMeters": meters,
+            "stationRuns": [{"fromM": lo, "toM": hi, "meters": length} for lo, hi, length in runs],
             "bufferAcres": round(acres, 1),
             "fromMile": measurer.miles(runs[0][0]) if runs else None,
             "toMile": measurer.miles(runs[-1][1]) if runs else None,
