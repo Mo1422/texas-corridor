@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Map, MapMouseEvent, NavigationControl, Popup, ScaleControl, setWorkerUrl } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
@@ -18,6 +18,37 @@ type Props = {
   focus: BBox | null;
   visible: Record<LayerId, boolean>;
 };
+
+const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
+
+const BASEMAPS = [
+  {
+    id: "gray",
+    label: "Gray",
+    tiles: [`${ESRI}/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`],
+    labels: [`${ESRI}/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`],
+  },
+  {
+    id: "streets",
+    label: "Streets",
+    tiles: [`${ESRI}/World_Street_Map/MapServer/tile/{z}/{y}/{x}`],
+    labels: null,
+  },
+  {
+    id: "satellite",
+    label: "Satellite",
+    tiles: [`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`],
+    labels: [`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`],
+  },
+  {
+    id: "terrain",
+    label: "Terrain",
+    tiles: [`${ESRI}/World_Topo_Map/MapServer/tile/{z}/{y}/{x}`],
+    labels: null,
+  },
+] as const;
+
+type BasemapId = (typeof BASEMAPS)[number]["id"];
 
 const LINE_LAYERS: { id: LayerId; color: string; width: number }[] = [
   { id: "roads-other", color: "#78716c", width: 1.4 },
@@ -73,10 +104,28 @@ function popupNode(properties: Record<string, unknown>) {
   return root;
 }
 
+function tileSource(map: Map, id: string): { setTiles: (tiles: string[]) => void } | null {
+  const source = map.getSource(id);
+  if (source && "setTiles" in source && typeof source.setTiles === "function") {
+    return source as { setTiles: (tiles: string[]) => void };
+  }
+  return null;
+}
+
+function applyBasemap(map: Map, id: BasemapId) {
+  const choice = BASEMAPS.find((item) => item.id === id) ?? BASEMAPS[0];
+  tileSource(map, "basemap")?.setTiles([...choice.tiles]);
+  tileSource(map, "labels")?.setTiles([...(choice.labels ?? BASEMAPS[0].labels)]);
+  if (map.getLayer("labels")) {
+    map.setLayoutProperty("labels", "visibility", choice.labels ? "visible" : "none");
+  }
+}
+
 export function CorridorMap({ bounds, focus, visible }: Props) {
   const container = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<Map | null>(null);
   const visibleRef = useRef(visible);
+  const [basemap, setBasemap] = useState<BasemapId>("gray");
 
   useEffect(() => {
     visibleRef.current = visible;
@@ -96,7 +145,8 @@ export function CorridorMap({ bounds, focus, visible }: Props) {
               "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
             ],
             tileSize: 256,
-            attribution: "Esri, HERE, Garmin, OpenStreetMap contributors, and the GIS user community",
+            attribution:
+              "Esri, Maxar, Earthstar Geographics, HERE, Garmin, OpenStreetMap contributors, and the GIS user community",
           },
           labels: {
             type: "raster",
@@ -256,6 +306,13 @@ export function CorridorMap({ bounds, focus, visible }: Props) {
       }
 
       map.addLayer({
+        id: "route-casing",
+        type: "line",
+        source: "route",
+        layout: { visibility: show("route"), "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#ffffff", "line-width": 5.4 },
+      });
+      map.addLayer({
         id: "route-line",
         type: "line",
         source: "route",
@@ -334,6 +391,7 @@ export function CorridorMap({ bounds, focus, visible }: Props) {
       ["cities-line", "cities"],
       ["land-fill", "land"],
       ["land-line", "land"],
+      ["route-casing", "route"],
       ["route-line", "route"],
       ["markers-circle", "markers"],
       ...LINE_LAYERS.map((layer) => [`${layer.id}-line`, layer.id] as [string, LayerId]),
@@ -344,5 +402,40 @@ export function CorridorMap({ bounds, focus, visible }: Props) {
     }
   }, [visible]);
 
-  return <div ref={container} className="h-full w-full" />;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const apply = () => applyBasemap(map, basemap);
+    if (map.isStyleLoaded() && map.getSource("basemap")) {
+      apply();
+      return;
+    }
+    map.once("load", apply);
+    return () => {
+      map.off("load", apply);
+    };
+  }, [basemap]);
+
+  return (
+    <>
+      <div ref={container} className="h-full w-full" />
+      <div className="absolute top-20 right-2.5 z-10 flex max-w-[calc(100%-1.25rem)] flex-wrap justify-end gap-1 rounded-lg border bg-background/92 p-1 shadow-sm">
+        {BASEMAPS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={basemap === item.id}
+            onClick={() => setBasemap(item.id)}
+            className={
+              basemap === item.id
+                ? "rounded-md bg-foreground px-2.5 py-1 text-xs font-medium text-background"
+                : "rounded-md px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted"
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
 }

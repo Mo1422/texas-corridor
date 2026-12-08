@@ -1,6 +1,6 @@
 # Houston Texas 10-1 corridor
 
-A map of the Houston Texas 10-1 route with a **2,000-foot buffer on each side**, and the public jurisdictions and existing utilities that buffer touches.
+A map of the Houston Texas 10-1 route with a **2,000-foot buffer on each side**, and the public jurisdictions and existing utilities that buffer touches. The background can be gray, streets, satellite, or terrain.
 
 The screen includes:
 
